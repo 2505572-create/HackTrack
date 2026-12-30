@@ -1,0 +1,18 @@
+{
+  "name": "HackTrack — Hackathon Tracker & Deadline Alerts",
+  "short_name": "HackTrack",
+  "description": "Track registered hackathons, college events, and never miss a proposal or registration deadline.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#09090d",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

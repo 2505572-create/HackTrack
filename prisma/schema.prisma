@@ -1,0 +1,422 @@
+// HackTrack — Local Development Prisma Schema (SQLite)
+// For production PostgreSQL / Supabase deployment, use prisma/schema.postgresql.prisma
+// (copy it over schema.prisma or run: npx prisma db push --schema=prisma/schema.postgresql.prisma)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String?
+  name          String
+  role          String   @default("STUDENT") // STUDENT | ORGANISER | ADMIN
+  googleId      String?  @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  timezone      String   @default("Asia/Kolkata")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  profile         StudentProfile?
+  organisers      Organiser[]
+  savedHackathons SavedHackathon[]
+  registrations   Registration[]
+  notes           UserNote[]
+  reminders       Reminder[]
+  notifications   Notification[]
+  pushSubs        PushSubscription[]
+  submissions     EventSubmission[]    @relation("SubmittedBy")
+  reviewedSubs    EventSubmission[]    @relation("ReviewedBy")
+  reports         Report[]
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model StudentProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  college            String?
+  degree             String?
+  year               String?
+  city               String?
+  state              String?
+  country            String   @default("India")
+  interests          String   @default("[]") // JSON array of domain tags
+  preferredMode      String   @default("BOTH") // ONLINE | OFFLINE | BOTH
+  bio                String?
+  githubUrl          String?
+  linkedinUrl        String?
+  onboardingDone       Boolean  @default(false)
+  notificationsEnabled Boolean  @default(true)
+  reminderInApp        Boolean  @default(true)
+  reminderEmail        Boolean  @default(true)
+  reminderPush         Boolean  @default(false)
+  preferredNotifyTime  String   @default("09:00")
+  reminderDaysBefore   String   @default("[7,3,1,0]") // JSON array of days before deadline/event
+  updatedAt          DateTime @updatedAt
+
+  @@index([city, state])
+}
+
+model Category {
+  id         String              @id @default(cuid())
+  name       String              @unique
+  slug       String              @unique
+  color      String              @default("#6366f1")
+  icon       String              @default("Code")
+  hackathons HackathonCategory[]
+}
+
+model Organiser {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name        String
+  slug        String   @unique
+  description String?
+  website     String?
+  logoUrl     String?
+  email       String?
+  collegeName String?
+  city        String?
+  state       String?
+  country     String   @default("India")
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hackathons  Hackathon[]
+  submissions EventSubmission[]
+
+  @@index([userId])
+  @@index([city])
+}
+
+model EventSource {
+  id                String    @id @default(cuid())
+  name              String    @unique
+  slug              String    @unique
+  type              String    @default("API") // API | RSS | ORGANISER_PORTAL | MANUAL | APPROVED_FEED
+  baseUrl           String?
+  enabled           Boolean   @default(true)
+  status            String    @default("ACTIVE") // ACTIVE | PAUSED | REQUIRES_KEY | ERROR
+  termsNote         String?
+  syncIntervalHours Int       @default(6)
+  lastSyncedAt      DateTime?
+  lastSyncCount     Int       @default(0)
+  lastSyncError     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  hackathons Hackathon[]
+  syncLogs   SyncLog[]
+}
+
+model SyncLog {
+  id             String      @id @default(cuid())
+  sourceId       String
+  source         EventSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  startedAt      DateTime    @default(now())
+  finishedAt     DateTime?
+  status         String      @default("RUNNING") // RUNNING | SUCCESS | PARTIAL | FAILED
+  fetchedCount   Int         @default(0)
+  createdCount   Int         @default(0)
+  updatedCount   Int         @default(0)
+  duplicateCount Int         @default(0)
+  errorMessage   String?
+
+  @@index([sourceId, startedAt])
+}
+
+model Hackathon {
+  id                   String       @id @default(cuid())
+  slug                 String       @unique
+  title                String
+  tagline              String?
+  description          String
+  logoUrl              String?
+  bannerUrl            String?
+  organiserId          String?
+  organiser            Organiser?   @relation(fields: [organiserId], references: [id], onDelete: SetNull)
+  organiserName        String
+  sourceId             String?
+  source               EventSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourcePlatform       String       // e.g. "Devpost", "Unstop", "Devfolio", "Organiser Portal", "Manual"
+  externalId           String?
+  fingerprint          String       @unique // Normalized dedup hash (title + organiser + startDate/url)
+  location             String?
+  venue                String?
+  latitude             Float?
+  longitude            Float?
+  city                 String?
+  state                String?
+  country              String?
+  mode                 String       @default("ONLINE") // ONLINE | OFFLINE | HYBRID
+  isFree               Boolean      @default(true)
+  entryFee             String?
+  startDate            DateTime?
+  endDate              DateTime?
+  registrationDeadline DateTime?
+  proposalDeadline     DateTime?
+  eventTiming          String?
+  prizePoolText        String?
+  prizePoolUsd         Float        @default(0)
+  currency             String       @default("USD")
+  eligibility          String?
+  minTeamSize          Int?
+  maxTeamSize          Int?
+  themes               String       @default("[]") // JSON array
+  requiredSkills       String       @default("[]") // JSON array
+  difficulty           String       @default("ALL") // BEGINNER | INTERMEDIATE | ADVANCED | ALL
+  problemStatements    String       @default("[]") // JSON array
+  schedule             String       @default("[]") // JSON array of { time, title, description }
+  faqs                 String       @default("[]") // JSON array of { question, answer }
+  registrationUrl      String
+  detailsUrl           String?
+  websiteUrl           String?
+  isCollegeEvent       Boolean      @default(false)
+  verified             Boolean      @default(false)
+  verificationStatus   String       @default("UNVERIFIED") // VERIFIED | UNVERIFIED | PENDING_REVIEW | REJECTED
+  status               String       @default("UPCOMING") // UPCOMING | ONGOING | ARCHIVED
+  featured             Boolean      @default(false)
+  viewsCount           Int          @default(0)
+  savesCount           Int          @default(0)
+  registrationsCount   Int          @default(0)
+  createdByUserId      String?      // Set when student manually adds a private/community hackathon
+  isPublic             Boolean      @default(true)
+  lastVerifiedAt       DateTime     @default(now())
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  categories    HackathonCategory[]
+  savedBy       SavedHackathon[]
+  registrations Registration[]
+  notes         UserNote[]
+  reminders     Reminder[]
+  notifications Notification[]
+  reports       Report[]
+  submission    EventSubmission?
+
+  @@index([status, registrationDeadline])
+  @@index([mode, status])
+  @@index([city, state, country])
+  @@index([sourcePlatform])
+  @@index([prizePoolUsd])
+  @@index([featured, status])
+  @@index([verified])
+  @@index([createdAt])
+  @@unique([sourcePlatform, externalId])
+}
+
+model HackathonCategory {
+  hackathonId String
+  categoryId  String
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([hackathonId, categoryId])
+}
+
+model SavedHackathon {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId String
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, hackathonId])
+  @@index([userId])
+  @@index([hackathonId])
+}
+
+model Registration {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId       String
+  hackathon         Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  // Saving and registering are distinct: clicking external Register sets externalClickedAt, NOT REGISTERED.
+  trackingStatus    String    @default("PLANNING") // SAVED | PLANNING | REGISTERED | CONFIRMED | COMPLETED | CANCELLED | MISSED
+  currentStage      String    @default("Registered") // Planning | Proposal | Building | Submitted | Finalist | Completed
+  trackOnDashboard  Boolean   @default(true)
+  externalClickedAt DateTime?
+  registeredAt      DateTime?
+  confirmationCode  String?
+  teamName          String?
+  teamMembers       String    @default("[]") // JSON array of { name, email, role }
+  personalNotes     String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId, hackathonId])
+  @@index([userId, trackingStatus])
+}
+
+model UserNote {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId String
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  content     String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, hackathonId])
+  @@index([userId])
+}
+
+model Reminder {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId  String
+  hackathon    Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  triggerType  String    // DEADLINE_7D | DEADLINE_3D | DEADLINE_1D | DEADLINE_TODAY | CUSTOM
+  deadlineType String    @default("REGISTRATION") // REGISTRATION | PROPOSAL | EVENT
+  channel      String    @default("IN_APP") // IN_APP | EMAIL | PUSH
+  scheduledFor DateTime
+  sentAt       DateTime?
+  status       String    @default("PENDING") // PENDING | SENT | CANCELLED
+  message      String?
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId, hackathonId, triggerType, deadlineType, channel])
+  @@index([status, scheduledFor])
+  @@index([userId])
+  @@index([hackathonId])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId String?
+  hackathon   Hackathon? @relation(fields: [hackathonId], references: [id], onDelete: SetNull)
+  title       String
+  message     String
+  type        String     @default("INFO") // DEADLINE | EVENT | UPDATE | SYSTEM | SUBMISSION | REPORT
+  channel     String     @default("IN_APP")
+  isRead      Boolean    @default(false)
+  linkUrl     String?
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, isRead, createdAt])
+}
+
+model EventSubmission {
+  id                   String     @id @default(cuid())
+  organiserId          String?
+  organiser            Organiser? @relation(fields: [organiserId], references: [id], onDelete: SetNull)
+  submittedByUserId    String
+  submittedBy          User       @relation("SubmittedBy", fields: [submittedByUserId], references: [id], onDelete: Cascade)
+  title                String
+  tagline              String?
+  organiserName        String
+  description          String
+  location             String?
+  venue                String?
+  city                 String?
+  state                String?
+  country              String     @default("India")
+  mode                 String     @default("OFFLINE")
+  isFree               Boolean    @default(true)
+  entryFee             String?
+  startDate            DateTime?
+  endDate              DateTime?
+  registrationDeadline DateTime?
+  proposalDeadline     DateTime?
+  eventTiming          String?
+  prizePoolText        String?
+  eligibility          String?
+  minTeamSize          Int?
+  maxTeamSize          Int?
+  themes               String     @default("[]")
+  requiredSkills       String     @default("[]")
+  difficulty           String     @default("ALL")
+  isCollegeEvent       Boolean    @default(true)
+  registrationUrl      String
+  websiteUrl           String?
+  logoUrl              String?
+  bannerUrl            String?
+  status               String     @default("PENDING") // PENDING | APPROVED | REJECTED | CHANGES_REQUESTED
+  adminNote            String?
+  hackathonId          String?    @unique
+  hackathon            Hackathon? @relation(fields: [hackathonId], references: [id], onDelete: SetNull)
+  reviewedByUserId     String?
+  reviewedBy           User?      @relation("ReviewedBy", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt           DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+
+  @@index([status, createdAt])
+  @@index([submittedByUserId])
+}
+
+model Report {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hackathonId String
+  hackathon   Hackathon @relation(fields: [hackathonId], references: [id], onDelete: Cascade)
+  reason      String    // INCORRECT_DATES | BROKEN_LINK | DUPLICATE | SCAM_OR_SPAM | WRONG_LOCATION | OTHER
+  details     String
+  status      String    @default("OPEN") // OPEN | RESOLVED | DISMISSED
+  adminNote   String?
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  @@index([status, createdAt])
+  @@index([hackathonId])
+}
