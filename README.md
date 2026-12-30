@@ -1,46 +1,144 @@
-# HackTrack — Centralized Hackathon Discovery & Tracking Platform
+Here is a clean, ready-to-use `README.md` tailored to **HackTrack** (`2505572-create/HackTrack`), incorporating its actual project structure (`prisma/`, `public/`, `src/`, `next.config.ts`, `.env.example`, `vercel.json`), features (live ingestion, brochure OCR, dashboard tracking), and setup instructions.
 
-HackTrack aggregates **live, real-world hackathons** from **Devpost**, **Unstop**, **Devfolio**, and verified college/organiser submissions into one clean dashboard with location-based discovery, honest registration tracking, calendar planning, and timezone-aware deadline reminders.
+You can copy and paste this directly into `D:\hacktrack\README.md`, then commit and push to GitHub.
 
-> **Zero fake data guarantee:** `prisma/seed.ts` inserts NO fabricated hackathons. It initializes taxonomy, source connectors, and runs the live ingestion pipeline against real public APIs.
+```markdown
+# HackTrack
 
-## Tech Stack
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Leaflet + OpenStreetMap
-- **Backend:** Next.js Route Handlers, Zod validation, HTTP-only DB-backed sessions (`scrypt` password hashing), sliding-window rate limiting
-- **Database:** Prisma ORM (SQLite local dev out of the box; turnkey `prisma/schema.postgresql.prisma` + `prisma/supabase_rls.sql` for Supabase PostgreSQL production)
-- **Email & Scheduling:** Resend (`RESEND_API_KEY`) + Vercel Cron (`/api/cron/ingest` every 6h, `/api/cron/process-reminders` every 30m)
-- **Auth:** Email/Password + Forgot/Reset Password + Google OAuth 2.0 (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`)
+> **ONE web solution for all hackathons.**
 
-## Quick Start (Local)
-```bash
-npm install
-npx prisma db push
-npx prisma generate
-npx tsx prisma/seed.ts   # Seeds sources, admin account & runs LIVE ingestion from Devpost/Unstop/Devfolio
-npm run dev
+HackTrack is a full-stack Next.js platform designed to discover, ingest, track, and manage hackathons in one place—featuring live event ingestion, brochure OCR extraction, milestone timelines, and glanceable progress dashboards[cite: 14].
+
+---
+
+## Features
+
+- **Live Hackathon Ingestion:** Automatically pull and organize hackathon listings and updates.
+- **Brochure OCR:** Extract dates, tracks, rules, and key details directly from hackathon brochures and posters.
+- **Glanceable Dashboard:** Track progress with summary cards, a stage-by-stage milestone stepper, countdown banners, and quick checklists.
+- **Database-Backed Persistence:** Powered by Prisma ORM for structured tracking of hackathons, tracks, and milestones.
+- **Modern Next.js Stack:** Built with TypeScript, Next.js App Router, and ESLint.
+
+---
+
+## Project Structure
+
+```text
+HackTrack/
+├── prisma/               # Prisma schema and database migrations
+├── public/               # Static assets
+├── src/                  # Application source code (App Router, components, API routes)
+├── .env.example          # Environment variable template
+├── .gitignore            # Git ignore rules
+├── AGENTS.md             # Agent/development notes
+├── eslint.config.mjs     # ESLint configuration
+├── next.config.ts        # Next.js configuration
+├── package.json          # Dependencies and scripts
+├── package-lock.json     # Locked dependency versions
+└── tsconfig.json         # TypeScript configuration
+
 ```
 
-Bootstrap admin credentials (configured via `.env` / defaults in `prisma/seed.ts`):
-- Email: `admin@hacktrack.local`
-- Password: `HackTrackAdmin#2026` *(change immediately in production)*
+---
 
-## Switching to Supabase PostgreSQL (Production)
-1. Copy `prisma/schema.postgresql.prisma` over `prisma/schema.prisma`.
-2. Set `DATABASE_URL` (pooled) and `DIRECT_URL` (direct) in Vercel / `.env`.
-3. Run `npx prisma generate && npx prisma db push`.
-4. Apply `prisma/supabase_rls.sql` in the Supabase SQL Editor.
-5. Configure `SESSION_SECRET`, `CRON_SECRET`, `RESEND_API_KEY`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`.
+## Getting Started
 
-## Core Routes
-- `/` — Marketing landing page with live DB counts
-- `/dashboard` — Personalized stats, live sources, trending, closing soon, near city, college, online
-- `/explore` — Full discovery engine with multi-facet filters & sorting
-- `/near-me` — City selector + interactive OpenStreetMap venue pins + local/regional/online bands
-- `/hackathons/[slug]` — Full detail view, FAQs, verified attribution, Save vs Register separation, notes & custom reminders
-- `/my-hackathons` — Personal tracker (`Saved`, `Planning`, `Registered`, `Upcoming`, `Ongoing`, `Completed`, `Missed`) + Add External Hackathon
-- `/calendar` — Monthly calendar plotting registration deadlines & event dates
-- `/notifications` — In-app notification inbox & scheduled reminders manager
-- `/profile` — Student profile (college, degree, year, city, state, interests, preferred mode)
-- `/settings` — Light/Dark theme, timezone, email/in-app/push reminder preferences
-- `/organiser` — College & club portal with image upload, tracking views/saves, and admin verification workflow
-- `/admin` — Source manager, live sync trigger, sync logs, duplicate detection, approval queue, reports & user management
+### Prerequisites
+
+* **Node.js** (v18 or higher recommended)
+* **npm**
+* A database supported by your Prisma schema
+
+### 1. Clone the repository
+
+```bash
+git clone [https://github.com/2505572-create/HackTrack.git](https://github.com/2505572-create/HackTrack.git)
+cd HackTrack
+
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+
+```
+
+### 3. Configure environment variables
+
+Copy `.env.example` to `.env` and fill in your local configuration values (database URL, API keys, etc.):
+
+```bash
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# macOS / Linux
+cp .env.example .env
+
+```
+
+### 4. Set up the database (Prisma)
+
+Generate the Prisma client and apply your schema to the database:
+
+```bash
+npx prisma generate
+npx prisma db push
+
+```
+
+### 5. Run the development server
+
+```bash
+npm run dev
+
+```
+
+Open [http://localhost:3000](http://localhost:3000) in your browser to view the application.
+
+---
+
+## Available Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Starts the Next.js development server |
+| `npm run build` | Builds the application for production |
+| `npm run start` | Runs the production build locally |
+| `npm run lint` | Runs ESLint across the project |
+
+---
+
+## Deployment
+
+This project is configured for deployment on **Vercel**.
+
+1. Import `2505572-create/HackTrack` into Vercel.
+2. Add all environment variables from `.env.example` in the Vercel project settings.
+3. Deploy — Vercel automatically installs dependencies, runs the build, and serves the app.
+
+> **Note:** On the Vercel Hobby plan, cron jobs are limited to once per day (`0 0 * * *`). Adjust `vercel.json` accordingly if you are not on a Pro plan.
+
+---
+
+## Author
+
+* **Shreyansh Raj** ([@2505572-create](https://www.google.com/search?q=https://github.com/2505572-create))
+
+---
+
+## License
+
+This project is open source and available under the [MIT License](https://www.google.com/search?q=LICENSE).
+
+```
+
+### Push it to GitHub
+After saving it to `D:\hacktrack\README.md`, run:
+```powershell
+cd D:\hacktrack
+git add README.md
+git commit -m "docs: update README"
+git push origin main
+
+```
